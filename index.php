@@ -25,6 +25,7 @@
 require('../../config.php');
 
 use local_timedroles\manager;
+use local_timedroles\group_sync;
 use local_timedroles\form\assign_form;
 use local_timedroles\form\edit_form;
 
@@ -44,6 +45,11 @@ $PAGE->set_context($context);
 $PAGE->set_pagelayout('incourse');
 $PAGE->set_title(get_string('pluginname', 'local_timedroles') . ': ' . format_string($course->shortname));
 $PAGE->set_heading(format_string($course->fullname));
+
+// Groups and groupings this user may put someone in while their timed role runs.
+[$groupoptions, $groupingoptions] = manager::assignable_groups($course, $context);
+// Roles that can see every group anyway, so limiting their groups won't limit what they see.
+$seeallroleids = array_keys(get_roles_with_capability('moodle/site:accessallgroups', CAP_ALLOW, $context));
 
 if ($action === 'revoke' && $recid) {
     require_sesskey();
@@ -71,18 +77,32 @@ if ($action === 'edit' && $recid) {
         'record' => $record,
         'username' => $holder ? fullname($holder) : '-',
         'rolename' => $rolenames[$record->roleid] ?? '-',
+        'groups' => $groupoptions,
+        'groupings' => $groupingoptions,
+        'seeallroleids' => $seeallroleids,
     ]);
-    $editform->set_data(['timestart' => $record->timestart, 'timeend' => $record->timeend, 'note' => $record->note]);
+    [$selgroups, $selgroupings] = group_sync::get_selection((int) $record->id);
+    $editform->set_data([
+        'timestart' => $record->timestart,
+        'timeend' => $record->timeend,
+        'note' => $record->note,
+        'groupids' => $selgroups,
+        'groupingids' => $selgroupings,
+    ]);
 
     if ($editform->is_cancelled()) {
         redirect($url);
     } else if ($data = $editform->get_data()) {
+        // Only change the groups if this user was shown the group fields.
+        [$groupids, $groupingids] = $editform->has_group_fields() ? edit_form::get_group_selection($data) : [null, null];
         manager::update(
             $record->id,
             $context->id,
             (int) ($data->timestart ?? $record->timestart),
             (int) $data->timeend,
-            (string) ($data->note ?? '')
+            (string) ($data->note ?? ''),
+            $groupids,
+            $groupingids
         );
         redirect($url, get_string('updated', 'local_timedroles'), null, \core\output\notification::NOTIFY_SUCCESS);
     }
@@ -135,19 +155,29 @@ foreach ($enrolled as $u) {
     $users[$u->id] = $label;
 }
 
-$form = new assign_form($url, ['users' => $users, 'roles' => $roles, 'currentroles' => $currentroles]);
+$form = new assign_form($url, [
+    'users' => $users,
+    'roles' => $roles,
+    'currentroles' => $currentroles,
+    'groups' => $groupoptions,
+    'groupings' => $groupingoptions,
+    'seeallroleids' => $seeallroleids,
+]);
 $PAGE->requires->js_call_amd('local_timedroles/current_roles', 'init', ['id_userid', 'local-timedroles-currentroles']);
 
 if ($form->is_cancelled()) {
     redirect(new moodle_url('/course/view.php', ['id' => $course->id]));
 } else if ($data = $form->get_data()) {
+    [$groupids, $groupingids] = assign_form::get_group_selection($data);
     manager::create(
         $course->id,
         (int) $data->userid,
         (int) $data->roleid,
         (int) $data->timestart,
         (int) $data->timeend,
-        (string) ($data->note ?? '')
+        (string) ($data->note ?? ''),
+        $groupids,
+        $groupingids
     );
     redirect($url, get_string('created', 'local_timedroles'), null, \core\output\notification::NOTIFY_SUCCESS);
 }
@@ -179,11 +209,13 @@ if (!$records) {
     $rolenames = role_get_names($context, ROLENAME_ALIAS, true);
     $userids = array_unique(array_merge(array_column($records, 'userid'), array_column($records, 'assignedby')));
     $people = $DB->get_records_list('user', 'id', $userids);
+    $groupnames = group_sync::get_names(array_keys($records));
 
     $table = new html_table();
     $table->head = [
         get_string('user'), get_string('role'), get_string('timestart', 'local_timedroles'),
-        get_string('timeend', 'local_timedroles'), get_string('status'), get_string('assignedby', 'local_timedroles'),
+        get_string('timeend', 'local_timedroles'), get_string('groups'), get_string('status'),
+        get_string('assignedby', 'local_timedroles'),
         get_string('note', 'local_timedroles'), get_string('actions'),
     ];
     $fmt = get_string('strftimedatetimeshort', 'langconfig');
@@ -205,6 +237,7 @@ if (!$records) {
             $rolenames[$r->roleid] ?? '-',
             userdate($r->timestart, $fmt),
             userdate($r->timeend, $fmt),
+            !empty($groupnames[$r->id]) ? implode(', ', $groupnames[$r->id]) : '-',
             manager::status_name((int) $r->status),
             isset($people[$r->assignedby]) ? fullname($people[$r->assignedby]) : '-',
             s($r->note),

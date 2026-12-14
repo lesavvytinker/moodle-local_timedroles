@@ -29,6 +29,8 @@ require_once($CFG->libdir . '/formslib.php');
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class assign_form extends \moodleform {
+    use group_fields;
+
     /**
      * Form definition.
      */
@@ -72,6 +74,8 @@ class assign_form extends \moodleform {
         $mform->setType('note', PARAM_TEXT);
         $mform->addRule('note', get_string('maximumchars', '', 255), 'maxlength', 255, 'client');
         $mform->addHelpButton('note', 'note', 'local_timedroles');
+
+        $this->add_group_fields();
 
         $this->add_action_buttons(true, get_string('assign', 'local_timedroles'));
     }

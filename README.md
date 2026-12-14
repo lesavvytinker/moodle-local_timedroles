@@ -20,6 +20,26 @@ leave. When the period ends, the extra role is removed automatically and the use
 - "End now" removes a timed role early.
 - Implements the Privacy API.
 
+## Timed groups (new in 0.6.0)
+
+Covering for someone usually means covering *their* groups, not the whole course. When you set up (or
+edit) a timed role you can also pick groups and/or groupings:
+
+- When the timed role starts, the user is put in those groups (every group in a chosen grouping). When it
+  ends or is ended early, they are taken out again.
+- Groups they were already in are left alone, before and after.
+- Memberships are added with the component `local_timedroles`, so they show as locked on the Groups page
+  and can't be removed by hand while the cover is running.
+- If a group is added to or taken out of a chosen grouping during the cover, the user joins or leaves it.
+- If two timed roles for the same person both include a group, the first one ending doesn't take them out.
+- You need *Manage groups* (`moodle/course:managegroups`). Teachers limited to their own groups (separate
+  groups, no *Access all groups*) can only pick their own groups, and no groupings.
+
+To actually limit what the person sees, the course or activity must be in **separate groups** mode and the
+role must not have *Access all groups* — e.g. use Non-editing teacher rather than Teacher. The form warns
+you when the chosen role can see all groups anyway. Note the user's other roles count too: someone who is
+already a Teacher in the course will still see everyone.
+
 ## Notification pauses (new in 0.5.0)
 
 Going on leave? Pause someone's Moodle notifications between two dates so they don't come back to a full inbox.
