@@ -32,6 +32,10 @@ edit) a timed role you can also pick groups and/or groupings:
   and can't be removed by hand while the cover is running.
 - If a group is added to or taken out of a chosen grouping during the cover, the user joins or leaves it.
 - If two timed roles for the same person both include a group, the first one ending doesn't take them out.
+- A **Current groups** panel on the right of the form shows which groups the chosen user is in right now,
+  which grouping each belongs to, and which are timed (and until when). It follows the user picker, can be
+  hidden with its close button, and sits under the user picker on smaller screens. Teachers limited to their
+  own groups only see those groups listed.
 - You need *Manage groups* (`moodle/course:managegroups`). Teachers limited to their own groups (separate
   groups, no *Access all groups*) can only pick their own groups, and no groupings.
 

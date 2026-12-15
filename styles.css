@@ -1,0 +1,31 @@
+/* Current groups panel on the assign and edit timed role forms. */
+.card.local-timedroles-groupspanel {
+    margin-bottom: 1rem;
+}
+
+.card.local-timedroles-groupspanel .card-body {
+    max-height: 50vh;
+    overflow-y: auto;
+}
+
+/* On wide screens it floats on the right of the page, beside the form. */
+@media (min-width: 1200px) {
+    .card.local-timedroles-groupspanel {
+        position: fixed;
+        top: 7rem;
+        right: 1.5rem;
+        width: 18rem;
+        z-index: 1020;
+        margin-bottom: 0;
+        box-shadow: 0 .5rem 1rem rgba(0, 0, 0, .15);
+    }
+
+    /* Make room for it, so it doesn't cover the form. */
+    body.local-timedroles-groupspanel-open #region-main {
+        padding-right: 19.5rem;
+    }
+}
+
+.card.local-timedroles-groupspanel[hidden] {
+    display: none;
+}

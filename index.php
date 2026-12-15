@@ -50,6 +50,9 @@ $PAGE->set_heading(format_string($course->fullname));
 [$groupoptions, $groupingoptions] = manager::assignable_groups($course, $context);
 // Roles that can see every group anyway, so limiting their groups won't limit what they see.
 $seeallroleids = array_keys(get_roles_with_capability('moodle/site:accessallgroups', CAP_ALLOW, $context));
+// For the "Current groups" panel: only if the course has any groups. Filled in per form below.
+$coursehasgroups = $DB->record_exists('groups', ['courseid' => $course->id]);
+$groupslimited = manager::visible_groupids($course, $context) !== null;
 
 if ($action === 'revoke' && $recid) {
     require_sesskey();
@@ -80,7 +83,10 @@ if ($action === 'edit' && $recid) {
         'groups' => $groupoptions,
         'groupings' => $groupingoptions,
         'seeallroleids' => $seeallroleids,
+        'currentgroups' => $coursehasgroups ? manager::get_current_groups($course, $context, [(int) $record->userid]) : null,
+        'groupslimited' => $groupslimited,
     ]);
+    $PAGE->requires->js_call_amd('local_timedroles/current_groups', 'init', ['local-timedroles-currentgroups', null]);
     [$selgroups, $selgroupings] = group_sync::get_selection((int) $record->id);
     $editform->set_data([
         'timestart' => $record->timestart,
@@ -162,8 +168,11 @@ $form = new assign_form($url, [
     'groups' => $groupoptions,
     'groupings' => $groupingoptions,
     'seeallroleids' => $seeallroleids,
+    'currentgroups' => $coursehasgroups ? manager::get_current_groups($course, $context, array_keys($enrolled)) : null,
+    'groupslimited' => $groupslimited,
 ]);
 $PAGE->requires->js_call_amd('local_timedroles/current_roles', 'init', ['id_userid', 'local-timedroles-currentroles']);
+$PAGE->requires->js_call_amd('local_timedroles/current_groups', 'init', ['local-timedroles-currentgroups', 'id_userid']);
 
 if ($form->is_cancelled()) {
     redirect(new moodle_url('/course/view.php', ['id' => $course->id]));

@@ -458,6 +458,67 @@ class manager {
     }
 
     /**
+     * The groups each user is in right now, for the "Current groups" panel.
+     *
+     * Someone limited to their own groups (separate groups, no access to all groups) only sees
+     * those groups listed.
+     *
+     * @param \stdClass $course
+     * @param \context_course $context
+     * @param int[] $userids
+     * @return array userid => list of ['name' => string, 'groupings' => string[], 'until' => string|null]
+     *               where 'until' is set when a timed role put them in the group
+     */
+    public static function get_current_groups(\stdClass $course, \context_course $context, array $userids): array {
+        global $DB;
+        if (!$userids) {
+            return [];
+        }
+        $limited = self::visible_groupids($course, $context);
+        if ($limited === []) {
+            return [];
+        }
+
+        [$usql, $params] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED, 'u');
+        $params['courseid'] = $course->id;
+        $params['component'] = self::COMPONENT;
+        $sql = "SELECT gm.id, gm.userid, gm.groupid, g.name, tr.timeend
+                  FROM {groups_members} gm
+                  JOIN {groups} g ON g.id = gm.groupid
+             LEFT JOIN {local_timedroles} tr ON gm.component = :component AND tr.id = gm.itemid
+                 WHERE g.courseid = :courseid AND gm.userid $usql
+              ORDER BY g.name, g.id";
+        $members = $DB->get_records_sql($sql, $params);
+
+        // Which groupings each group is in.
+        $groupings = [];
+        $sql = "SELECT gg.id, gg.groupid, gp.name
+                  FROM {groupings_groups} gg
+                  JOIN {groupings} gp ON gp.id = gg.groupingid
+                 WHERE gp.courseid = :courseid
+              ORDER BY gp.name";
+        foreach ($DB->get_records_sql($sql, ['courseid' => $course->id]) as $row) {
+            $groupings[(int) $row->groupid][] = format_string($row->name, true, ['context' => $context]);
+        }
+
+        $fmt = get_string('strftimedatetimeshort', 'langconfig');
+        $plain = fn(string $s): string => html_entity_decode(strip_tags($s), ENT_QUOTES, 'UTF-8');
+        $map = [];
+        foreach ($members as $m) {
+            $groupid = (int) $m->groupid;
+            if ($limited !== null && !in_array($groupid, $limited, true)) {
+                continue;
+            }
+            $map[(int) $m->userid][] = [
+                'name' => $plain(format_string($m->name, true, ['context' => $context])),
+                'groupings' => array_map($plain, $groupings[$groupid] ?? []),
+                'until' => $m->timeend ? userdate($m->timeend, $fmt) : null,
+            ];
+        }
+        return $map;
+    }
+
+    /**
      * The roles each user currently has in a course, as plain-text labels.
      *
      * Timed roles from this plugin are labelled with their end time; roles inherited from a

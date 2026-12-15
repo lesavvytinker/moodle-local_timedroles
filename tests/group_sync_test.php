@@ -245,4 +245,33 @@ final class group_sync_test extends \advanced_testcase {
         $this->assertFalse($DB->record_exists(group_sync::TABLE, ['timedroleid' => $id2]));
         $this->assertFalse($DB->record_exists('local_timedroles', ['id' => $id2]));
     }
+
+    /**
+     * The "Current groups" panel data: groups, their groupings, and which are timed.
+     *
+     * @covers \local_timedroles\manager::get_current_groups
+     */
+    public function test_get_current_groups(): void {
+        $a = $this->group('Alpha');
+        $b = $this->group('Bravo');
+        $gg = $this->grouping([$a]);
+        groups_add_member($a, $this->user->id);
+        $id = manager::create($this->course->id, $this->user->id, $this->roleid, $this->now - 10, $this->now + 3600, '', [$b]);
+        $other = $this->getDataGenerator()->create_and_enrol($this->course, 'student');
+
+        $course = get_course($this->course->id);
+        $context = \context_course::instance($this->course->id);
+        $map = manager::get_current_groups($course, $context, [$this->user->id, $other->id]);
+
+        $this->assertArrayNotHasKey($other->id, $map);
+        $this->assertCount(2, $map[$this->user->id]);
+        [$first, $second] = $map[$this->user->id];
+        $this->assertEquals('Alpha', $first['name']);
+        $this->assertCount(1, $first['groupings']);
+        $this->assertNull($first['until']);
+        $this->assertEquals('Bravo', $second['name']);
+        $this->assertEquals([], $second['groupings']);
+        $this->assertNotNull($second['until']);
+        $this->assertNotEmpty($id);
+    }
 }

@@ -17,7 +17,8 @@
 namespace local_timedroles\form;
 
 /**
- * The "Groups while covering" fields, shared by the assign and edit forms.
+ * The "Groups while covering" fields and the "Current groups" panel, shared by the assign and
+ * edit forms.
  *
  * Custom data used: 'groups' (id => name), 'groupings' (id => name) and 'seeallroleids'
  * (ids of roles that can see all groups anyway).
@@ -72,6 +73,56 @@ trait group_fields {
                 $mform->hideIf('groupsseeall', 'roleid', 'in', implode('|', $others));
             }
         }
+    }
+
+    /**
+     * Add the "Current groups" panel, shown on the right of the page by amd/src/current_groups.js.
+     *
+     * Custom data used: 'currentgroups' (userid => list of groups, see manager::get_current_groups())
+     * and 'groupslimited' (whether only the current user's own groups are listed). Nothing is added
+     * if 'currentgroups' is null (the course has no groups).
+     *
+     * @param int|null $fixeduserid the user, when it can't be changed on this form (edit form)
+     */
+    protected function add_current_groups_panel(?int $fixeduserid = null): void {
+        if (!isset($this->_customdata['currentgroups'])) {
+            return;
+        }
+        $hide = \html_writer::tag('button', '<span aria-hidden="true">&times;</span>', [
+            'type' => 'button',
+            'class' => 'btn-close close ms-auto ml-auto',
+            'data-action' => 'hide',
+            'aria-label' => get_string('currentgroups_hide', 'local_timedroles'),
+            'title' => get_string('currentgroups_hide', 'local_timedroles'),
+        ]);
+        $heading = \html_writer::div(
+            \html_writer::tag('h5', get_string('currentgroups', 'local_timedroles'), ['class' => 'mb-0 h6']) . $hide,
+            'card-header d-flex align-items-center'
+        );
+        $footer = !empty($this->_customdata['groupslimited'])
+            ? \html_writer::div(get_string('currentgroups_limited', 'local_timedroles'), 'card-footer small text-muted')
+            : '';
+        $attrs = [
+            'id' => 'local-timedroles-currentgroups',
+            'class' => 'card local-timedroles-groupspanel',
+            'role' => 'complementary',
+            'aria-live' => 'polite',
+            'aria-label' => get_string('currentgroups', 'local_timedroles'),
+            'hidden' => 'hidden',
+            'data-groups' => json_encode((object) $this->_customdata['currentgroups']),
+            'data-str-none' => get_string('currentgroups_none', 'local_timedroles'),
+            'data-str-groupings' => get_string('currentgroups_groupings', 'local_timedroles', '{$a}'),
+            'data-str-timed' => get_string('currentgroups_timed', 'local_timedroles', '{$a}'),
+        ];
+        if ($fixeduserid !== null) {
+            $attrs['data-userid'] = $fixeduserid;
+        }
+        $panel = \html_writer::div(
+            $heading . \html_writer::div('', 'card-body', ['data-region' => 'groups']) . $footer,
+            '',
+            $attrs
+        );
+        $this->_form->addElement('html', $panel);
     }
 
     /**

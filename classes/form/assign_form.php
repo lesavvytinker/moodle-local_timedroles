@@ -60,6 +60,7 @@ class assign_form extends \moodleform {
         ]);
         $mform->addElement('static', 'currentroles', get_string('currentroles', 'local_timedroles'), $panel);
         $mform->addHelpButton('currentroles', 'currentroles', 'local_timedroles');
+        $this->add_current_groups_panel();
 
         $mform->addElement('select', 'roleid', get_string('role'), $roles);
         $mform->addRule('roleid', null, 'required', null, 'client');

@@ -11,6 +11,8 @@
   mid-cover is added or removed for the user too.
 - Warns when the chosen role can see all groups anyway (e.g. Teacher), since
   choosing groups then won't limit what the person sees.
+- New "Current groups" panel on the right of the set-up and edit forms: shows
+  the chosen user's groups, their groupings, and which are timed.
 - The list of timed roles shows each one's groups. Group changes are logged.
 - Deleting a course, role or user now also removes any timed group
   memberships still in place.

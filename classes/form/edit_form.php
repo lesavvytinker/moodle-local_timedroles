@@ -44,6 +44,7 @@ class edit_form extends \moodleform {
         $mform->addElement('header', 'editheader', get_string('editheader', 'local_timedroles'));
         $mform->addElement('static', 'user', get_string('user'), s($this->_customdata['username']));
         $mform->addElement('static', 'role', get_string('role'), $this->_customdata['rolename']);
+        $this->add_current_groups_panel((int) $record->userid);
 
         if ($scheduled) {
             $mform->addElement('date_time_selector', 'timestart', get_string('timestart', 'local_timedroles'));
