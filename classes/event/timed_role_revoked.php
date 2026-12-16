@@ -49,6 +49,6 @@ class timed_role_revoked extends timed_role_base {
     public function get_description() {
         $end = date('Y-m-d H:i', $this->other['timeend']);
         return "The user with id '{$this->userid}' ended the timed role with id '{$this->other['roleid']}' early " .
-            "for the user with id '{$this->relateduserid}' in the course with id '{$this->courseid}' (was due to end {$end}).";
+            "for the user with id '{$this->relateduserid}' in {$this->where()} (was due to end {$end}).";
     }
 }

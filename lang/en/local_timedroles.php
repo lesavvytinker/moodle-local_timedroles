@@ -28,6 +28,18 @@ $string['actions'] = 'Actions';
 $string['assign'] = 'Assign timed role';
 $string['assignedby'] = 'Assigned by';
 $string['assignheader'] = 'Give a user a role for a set period';
+$string['categoryassignheader'] = 'Give someone an oversight role across this category';
+$string['categorycurrentandpast'] = 'Timed roles in this category';
+$string['categoryintro'] = 'Give someone an oversight role, such as Manager, for a set period across this whole category: every course and sub-category in it, including ones added later. When it ends, the role is removed automatically and they keep whatever roles they already had.';
+$string['categorynorecords'] = 'No timed roles have been set up in this category yet.';
+$string['categorynoroles'] = 'There are no roles you can give at category level here. Teaching roles are never allowed at category level, and a site administrator chooses which other roles are (Site administration > Plugins > Local plugins > Timed roles).';
+$string['categoryplace'] = 'the {$a} category';
+$string['categoryroles'] = 'Roles that can be given at category level';
+$string['categoryroles_desc'] = 'Which roles can be given for a set period across a whole category (all its courses and sub-categories), for example to cover a program manager on leave. Teaching and learning roles (Teacher, Non-editing teacher, Student and any role based on them) are never offered at category level, even if ticked here: a category role gives permissions but not enrolment, so the person wouldn\'t show as a teacher, couldn\'t be put in groups and wouldn\'t get course notifications. Use timed roles in each course for teaching cover.';
+$string['categoryteachingnote'] = 'For oversight roles only. Teaching roles can\'t be given here: a category role doesn\'t enrol anyone, so a teacher given one wouldn\'t show in the courses, couldn\'t be put in groups and wouldn\'t get notifications. To cover someone\'s teaching, use Timed roles in each course instead.';
+$string['categorytimedroles'] = 'Category timed roles';
+$string['categoryuser'] = 'User';
+$string['categoryuser_help'] = 'Type at least two letters of the person\'s name to search. You\'ll only find people you\'re allowed to see: for most category managers, that\'s people enrolled in courses in their categories.';
 $string['confirmrevoke'] = 'End this timed role now? The user keeps their other roles.';
 $string['created'] = 'Timed role saved.';
 $string['currentandpast'] = 'Timed roles in this course';
@@ -43,8 +55,10 @@ $string['currentroles_none'] = 'No roles in this course';
 $string['currentroles_select'] = 'Choose a user to see their current roles.';
 $string['editheader'] = 'Change a timed role';
 $string['editintro'] = 'Change when this timed role ends, for example to extend it. If it hasn\'t started yet you can also change when it starts. To change the user or the role, end this one and set up a new one.';
+$string['errorcategoryteachingrole'] = 'Teaching and learning roles can\'t be given at category level. Use Timed roles in each course for teaching cover.';
 $string['errorendbeforestart'] = 'The end time must be after the start time.';
 $string['errorendinpast'] = 'The end time must be in the future.';
+$string['errorinvaliduser'] = 'Choose an active user.';
 $string['errornotchangeable'] = 'This timed role has already ended, so it can\'t be changed. Set up a new one instead.';
 $string['errornotenrolled'] = 'Choose a user enrolled in this course.';
 $string['erroroverlap'] = 'These dates overlap another pause that is already scheduled or running. Change that one instead.';
@@ -75,15 +89,15 @@ $string['messageprovider:pausescheduled'] = 'Someone has paused your notificatio
 $string['messageprovider:rolechanged'] = 'The end date of your timed role has changed';
 $string['messageprovider:roleended'] = 'Your timed role has ended';
 $string['messageprovider:rolestarted'] = 'You have been given a timed role';
-$string['msgassignerexpiredbody'] = 'The {$a->role} role you gave {$a->user} in {$a->course} ended on {$a->timeend}. Their other roles in the course have not changed.
+$string['msgassignerexpiredbody'] = 'The {$a->role} role you gave {$a->user} in {$a->course} ended on {$a->timeend}. Their other roles there have not changed.
 
 {$a->url}';
 $string['msgassignerexpiredsubject'] = '{$a->user}\'s {$a->role} role in {$a->course} has ended';
-$string['msgchangedbody'] = 'The end date of your {$a->role} role in {$a->course} has changed. It now ends on {$a->timeend} (it was {$a->oldtimeend}). After that you will go back to your usual role(s) in the course.
+$string['msgchangedbody'] = 'The end date of your {$a->role} role in {$a->course} has changed. It now ends on {$a->timeend} (it was {$a->oldtimeend}). After that you will go back to your usual role(s) there.
 
 {$a->url}';
 $string['msgchangedsubject'] = 'Your {$a->role} role in {$a->course} now ends {$a->timeend}';
-$string['msgexpiredbody'] = 'Your {$a->role} role in {$a->course} ended on {$a->timeend}. Your other roles in the course have not changed.
+$string['msgexpiredbody'] = 'Your {$a->role} role in {$a->course} ended on {$a->timeend}. Your other roles there have not changed.
 
 {$a->url}';
 $string['msgexpiredsubject'] = 'Your {$a->role} role in {$a->course} has ended';
@@ -99,11 +113,11 @@ While they are paused you won\'t be sent notifications by email or pop-up, but y
 
 To change or end the pause: {$a->url}';
 $string['msgpausescheduledsubject'] = 'Your notifications will be paused from {$a->timestart} to {$a->timeend}';
-$string['msgrevokedbody'] = 'Your {$a->role} role in {$a->course} has been ended early. It was due to end on {$a->timeend}. Your other roles in the course have not changed.
+$string['msgrevokedbody'] = 'Your {$a->role} role in {$a->course} has been ended early. It was due to end on {$a->timeend}. Your other roles there have not changed.
 
 {$a->url}';
 $string['msgrevokedsubject'] = 'Your {$a->role} role in {$a->course} has ended';
-$string['msgstartedbody'] = 'You have been given the {$a->role} role in {$a->course} until {$a->timeend}. After that you will go back to your usual role(s) in the course.
+$string['msgstartedbody'] = 'You have been given the {$a->role} role in {$a->course} until {$a->timeend}. After that you will go back to your usual role(s) there.
 
 {$a->url}';
 $string['msgstartedsubject'] = 'You have the {$a->role} role in {$a->course} until {$a->timeend}';

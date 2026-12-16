@@ -130,7 +130,7 @@ class provider implements
                 self::export_pauses($context, $userid);
                 continue;
             }
-            if ($context->contextlevel != CONTEXT_COURSE) {
+            if (!in_array((int) $context->contextlevel, [CONTEXT_COURSE, CONTEXT_COURSECAT], true)) {
                 continue;
             }
             $select = 'contextid = :contextid AND (userid = :userid OR assignedby = :assignedby)';

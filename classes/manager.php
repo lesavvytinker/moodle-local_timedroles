@@ -41,6 +41,17 @@ class manager {
     public const COMPONENT = 'local_timedroles';
 
     /**
+     * @var string[] Role archetypes that can never be given at category level. A category role
+     * gives permissions but not enrolment, so teaching and learning roles don't work there: the
+     * person wouldn't show as a teacher, couldn't be in groups and wouldn't get notifications.
+     * Use course-level timed roles for teaching cover instead.
+     */
+    public const CATEGORY_BLOCKED_ARCHETYPES = ['editingteacher', 'teacher', 'student', 'guest', 'user', 'frontpage'];
+
+    /** @var string[] Default shortnames for the "roles that can be given at category level" setting. */
+    public const CATEGORY_DEFAULT_ROLES = ['manager', 'coursecreator'];
+
+    /**
      * The groups the current user is limited to in a course, or null if they can see everyone.
      *
      * Only applies in separate groups mode without moodle/site:accessallgroups. An empty array
@@ -85,22 +96,82 @@ class manager {
     }
 
     /**
+     * Whether a role is a teaching or learning role (or based on one), so can't be used at category level.
+     *
+     * @param int $roleid
+     * @return bool
+     */
+    public static function is_teaching_role(int $roleid): bool {
+        global $DB;
+        $archetype = $DB->get_field('role', 'archetype', ['id' => $roleid]);
+        return $archetype === false || in_array($archetype, self::CATEGORY_BLOCKED_ARCHETYPES, true);
+    }
+
+    /**
+     * The roles allowed at category level by the site setting, never including teaching roles.
+     *
+     * @return int[]
+     */
+    public static function category_allowed_roleids(): array {
+        global $DB;
+        $config = get_config('local_timedroles', 'categoryroles');
+        if ($config === false) {
+            // Setting never saved yet: use the defaults.
+            [$insql, $params] = $DB->get_in_or_equal(self::CATEGORY_DEFAULT_ROLES);
+            $roleids = $DB->get_fieldset_select('role', 'id', "shortname $insql", $params);
+        } else {
+            $roleids = array_filter(explode(',', $config));
+        }
+        $roleids = array_map('intval', $roleids);
+        return array_values(array_filter($roleids, fn($id) => !self::is_teaching_role($id)));
+    }
+
+    /**
+     * Roles the current user may give with a timed role in this context.
+     *
+     * In a course: the roles they may assign there. In a category: only roles the site allows at
+     * category level, that Moodle allows in categories, and that they may assign there.
+     *
+     * @param \context $context course or category context
+     * @return array roleid => name
+     */
+    public static function assignable_roles(\context $context): array {
+        $roles = get_assignable_roles($context, ROLENAME_ALIAS);
+        if ($context->contextlevel == CONTEXT_COURSECAT) {
+            $allowed = self::category_allowed_roleids();
+            $roles = array_filter($roles, fn($id) => in_array((int) $id, $allowed, true), ARRAY_FILTER_USE_KEY);
+        }
+        return $roles;
+    }
+
+    /**
      * Whether the current user may set up, change or end a timed role of this role for this user.
      *
-     * They need the plugin and role-assign capabilities, the role must be one they are allowed to
-     * assign here, and in separate groups mode the user must be in one of their groups.
+     * They need the plugin and role-assign capabilities and the role must be one they may give
+     * here (see assignable_roles()). In a course in separate groups mode the user must also be in
+     * one of their groups.
      *
      * @param int $userid the user holding (or getting) the timed role
      * @param int $roleid
-     * @param \context_course $context
+     * @param \context $context course or category context
+     * @param bool $existing true for changing or ending a timed role that already exists. In a
+     *     category, it can then still be changed or ended after an admin takes its role off the
+     *     category roles setting.
      * @return bool
      */
-    public static function can_manage(int $userid, int $roleid, \context_course $context): bool {
+    public static function can_manage(int $userid, int $roleid, \context $context, bool $existing = false): bool {
+        if (!in_array((int) $context->contextlevel, [CONTEXT_COURSE, CONTEXT_COURSECAT], true)) {
+            return false;
+        }
         if (!has_all_capabilities(['local/timedroles:manage', 'moodle/role:assign'], $context)) {
             return false;
         }
-        if (!array_key_exists($roleid, get_assignable_roles($context))) {
+        $roles = $existing ? get_assignable_roles($context) : self::assignable_roles($context);
+        if (!array_key_exists($roleid, $roles)) {
             return false;
+        }
+        if ($context->contextlevel == CONTEXT_COURSECAT) {
+            return true;
         }
         return self::can_see_user($userid, get_course($context->instanceid), $context);
     }
@@ -110,10 +181,14 @@ class manager {
      *
      * @param int $userid
      * @param int $roleid
-     * @param \context_course $context
+     * @param \context $context course or category context
+     * @param bool $existing see can_manage()
      */
-    public static function require_can_manage(int $userid, int $roleid, \context_course $context): void {
-        if (!self::can_manage($userid, $roleid, $context)) {
+    public static function require_can_manage(int $userid, int $roleid, \context $context, bool $existing = false): void {
+        if (!$existing && $context->contextlevel == CONTEXT_COURSECAT && self::is_teaching_role($roleid)) {
+            throw new \moodle_exception('errorcategoryteachingrole', 'local_timedroles');
+        }
+        if (!self::can_manage($userid, $roleid, $context, $existing)) {
             throw new \required_capability_exception($context, 'moodle/role:assign', 'nopermissions', '');
         }
     }
@@ -213,20 +288,78 @@ class manager {
         array $groupids = [],
         array $groupingids = []
     ): int {
+        $context = \context_course::instance($courseid);
+        return self::create_in_context($context, $userid, $roleid, $timestart, $timeend, $note, $groupids, $groupingids);
+    }
+
+    /**
+     * Create a timed role assignment in a course category (and so in every course and
+     * sub-category inside it). Only for oversight roles: teaching roles are refused.
+     *
+     * @param int $categoryid
+     * @param int $userid
+     * @param int $roleid
+     * @param int $timestart
+     * @param int $timeend
+     * @param string $note
+     * @return int new record id
+     */
+    public static function create_in_category(
+        int $categoryid,
+        int $userid,
+        int $roleid,
+        int $timestart,
+        int $timeend,
+        string $note = ''
+    ): int {
+        $context = \context_coursecat::instance($categoryid);
+        return self::create_in_context($context, $userid, $roleid, $timestart, $timeend, $note);
+    }
+
+    /**
+     * Create a timed role assignment in a course or category context.
+     *
+     * @param \context $context
+     * @param int $userid
+     * @param int $roleid
+     * @param int $timestart
+     * @param int $timeend
+     * @param string $note
+     * @param int[] $groupids courses only
+     * @param int[] $groupingids courses only
+     * @return int new record id
+     */
+    protected static function create_in_context(
+        \context $context,
+        int $userid,
+        int $roleid,
+        int $timestart,
+        int $timeend,
+        string $note = '',
+        array $groupids = [],
+        array $groupingids = []
+    ): int {
         global $DB, $USER;
 
         if ($timeend <= $timestart) {
             throw new \coding_exception('timeend must be after timestart');
         }
-        $context = \context_course::instance($courseid);
+        $holder = \core_user::get_user($userid);
+        if (!$holder || $holder->deleted || isguestuser($holder)) {
+            throw new \moodle_exception('invaliduser');
+        }
         self::require_can_manage($userid, $roleid, $context);
-        if ($groupids || $groupingids) {
+        $iscourse = $context->contextlevel == CONTEXT_COURSE;
+        if (!$iscourse) {
+            $groupids = [];
+            $groupingids = [];
+        } else if ($groupids || $groupingids) {
             [$groupids, $groupingids] = self::check_group_selection($context, $groupids, $groupingids);
         }
         $now = time();
 
         $record = (object) [
-            'courseid' => $courseid,
+            'courseid' => $iscourse ? (int) $context->instanceid : 0,
             'contextid' => $context->id,
             'userid' => $userid,
             'roleid' => $roleid,
@@ -323,7 +456,7 @@ class manager {
     public static function revoke(int $id, int $contextid): void {
         global $DB;
         $record = $DB->get_record('local_timedroles', ['id' => $id, 'contextid' => $contextid], '*', MUST_EXIST);
-        self::require_can_manage((int) $record->userid, (int) $record->roleid, \context::instance_by_id($contextid));
+        self::require_can_manage((int) $record->userid, (int) $record->roleid, \context::instance_by_id($contextid), true);
         if (in_array((int) $record->status, [self::STATUS_SCHEDULED, self::STATUS_ACTIVE])) {
             self::finish($record, self::STATUS_REVOKED);
         }
@@ -336,7 +469,7 @@ class manager {
      * into the past starts the role straight away; moving the end time into the past ends it.
      *
      * @param int $id
-     * @param int $contextid the course context the record must belong to
+     * @param int $contextid the course or category context the record must belong to
      * @param int $timestart ignored once the role has started
      * @param int $timeend
      * @param string $note
@@ -355,7 +488,7 @@ class manager {
         global $DB;
 
         $record = $DB->get_record('local_timedroles', ['id' => $id, 'contextid' => $contextid], '*', MUST_EXIST);
-        self::require_can_manage((int) $record->userid, (int) $record->roleid, \context::instance_by_id($contextid));
+        self::require_can_manage((int) $record->userid, (int) $record->roleid, \context::instance_by_id($contextid), true);
         $status = (int) $record->status;
         if (!in_array($status, [self::STATUS_SCHEDULED, self::STATUS_ACTIVE])) {
             throw new \moodle_exception('errornotchangeable', 'local_timedroles');
@@ -368,7 +501,8 @@ class manager {
         }
 
         $groupschanged = false;
-        if ($groupids !== null || $groupingids !== null) {
+        $iscourse = \context::instance_by_id($contextid)->contextlevel == CONTEXT_COURSE;
+        if ($iscourse && ($groupids !== null || $groupingids !== null)) {
             [$oldgroups, $oldgroupings] = group_sync::get_selection((int) $record->id);
             [$groupids, $groupingids] = self::check_group_selection(
                 \context::instance_by_id($contextid),

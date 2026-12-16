@@ -20,6 +20,29 @@ leave. When the period ends, the extra role is removed automatically and the use
 - "End now" removes a timed role early.
 - Implements the Privacy API.
 
+## Category timed roles (new in 0.7.0)
+
+For covering *oversight* roles across a whole category, for example a program manager on leave. From a
+category's **More > Category timed roles** page you can give someone a role such as Manager for a set
+period. Because it's given at category level, it applies to every course and sub-category inside it,
+including ones added later. When it ends it's removed automatically.
+
+**Teaching roles are never allowed here.** A role given at category level grants permissions but doesn't
+enrol anyone, so a Teacher given one wouldn't appear in Participants, couldn't be put in groups and wouldn't
+get assignment or forum notifications. Teacher, Non-editing teacher, Student and any custom role copied from
+them are blocked at category level, both in the form and when saving. For teaching cover, use timed roles in
+each course.
+
+- A site admin chooses which roles are offered in *Site administration > Plugins > Local plugins > Timed
+  roles > Roles that can be given at category level*. The default is Manager and Course creator. Teaching
+  roles are left out even if ticked.
+- You need *Manage timed roles* and *Assign roles* in the category, and the role must be one you may assign
+  there.
+- The person is found by searching. You only find people you're allowed to see; for most category managers
+  that's people enrolled in courses in their categories.
+- Notifications, logs, editing, ending early and privacy all work as they do for course timed roles. If an
+  admin later takes a role off the list, timed roles already set up with it can still be changed or ended.
+
 ## Timed groups (new in 0.6.0)
 
 Covering for someone usually means covering *their* groups, not the whole course. When you set up (or

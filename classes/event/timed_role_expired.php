@@ -49,6 +49,6 @@ class timed_role_expired extends timed_role_base {
     public function get_description() {
         $end = date('Y-m-d H:i', $this->other['timeend']);
         return "The timed role with id '{$this->other['roleid']}' expired for the user with id '{$this->relateduserid}' " .
-            "in the course with id '{$this->courseid}'.";
+            "in {$this->where()}.";
     }
 }

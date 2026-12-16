@@ -35,6 +35,16 @@ class observer {
     }
 
     /**
+     * Remove category-level timed roles for a deleted category. (Its courses, if deleted too,
+     * fire course_deleted themselves.)
+     *
+     * @param \core\event\course_category_deleted $event
+     */
+    public static function course_category_deleted(\core\event\course_category_deleted $event): void {
+        manager::delete_records_select('contextid = :contextid', ['contextid' => $event->contextid]);
+    }
+
+    /**
      * Remove records for a deleted role.
      *
      * @param \core\event\role_deleted $event

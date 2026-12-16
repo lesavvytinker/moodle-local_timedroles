@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.0 (2026-12-16)
+- New: category timed roles. Give someone an oversight role (e.g. Manager)
+  for a set period across a whole category and everything in it, from the
+  category's More menu. Ends automatically, with the usual notifications and
+  logs.
+- Teaching and learning roles (and roles based on them) can never be given at
+  category level, as a category role doesn't enrol anyone. Admins choose the
+  other roles allowed (default Manager and Course creator).
+- New web service local_timedroles_search_users for finding people on the
+  category form. It uses Moodle's own user search and visibility rules.
+- Notification wording now reads naturally for categories as well as courses.
+
 ## 0.6.0 (2026-12-15)
 - New: timed groups. When you set up or edit a timed role you can also pick
   groups and groupings. The user is put in them while the timed role runs and

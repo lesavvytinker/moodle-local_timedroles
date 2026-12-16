@@ -71,5 +71,18 @@ if ($hassiteconfig) {
             get_string('notifyassigner_desc', 'local_timedroles'),
             1
         ));
+
+        $settings->add(new admin_setting_heading(
+            'local_timedroles/categoryheading',
+            get_string('categorytimedroles', 'local_timedroles'),
+            ''
+        ));
+        // Teaching and learning roles are never offered at category level, even if ticked here.
+        $settings->add(new admin_setting_pickroles(
+            'local_timedroles/categoryroles',
+            get_string('categoryroles', 'local_timedroles'),
+            get_string('categoryroles_desc', 'local_timedroles'),
+            \local_timedroles\manager::CATEGORY_DEFAULT_ROLES
+        ));
     }
 }
