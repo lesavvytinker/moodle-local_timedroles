@@ -14,6 +14,8 @@
 - New "Current groups" panel on the right of the set-up and edit forms: shows
   the chosen user's groups, their groupings, and which are timed.
 - The list of timed roles shows each one's groups. Group changes are logged.
+- The user picker on the set-up form now starts empty, instead of on the
+  first user in the list.
 - Deleting a course, role or user now also removes any timed group
   memberships still in place.
 

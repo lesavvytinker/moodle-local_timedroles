@@ -45,7 +45,8 @@ class assign_form extends \moodleform {
             'autocomplete',
             'userid',
             get_string('user'),
-            $users,
+            // The empty option makes the picker start blank, instead of on the first user.
+            ['' => ''] + $users,
             ['noselectionstring' => get_string('selectuser', 'local_timedroles')]
         );
         $mform->addRule('userid', null, 'required', null, 'client');
