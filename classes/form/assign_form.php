@@ -29,6 +29,8 @@ require_once($CFG->libdir . '/formslib.php');
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class assign_form extends \moodleform {
+    use group_fields;
+
     /**
      * Form definition.
      */
@@ -43,7 +45,8 @@ class assign_form extends \moodleform {
             'autocomplete',
             'userid',
             get_string('user'),
-            $users,
+            // The empty option makes the picker start blank, instead of on the first user.
+            ['' => ''] + $users,
             ['noselectionstring' => get_string('selectuser', 'local_timedroles')]
         );
         $mform->addRule('userid', null, 'required', null, 'client');
@@ -58,6 +61,7 @@ class assign_form extends \moodleform {
         ]);
         $mform->addElement('static', 'currentroles', get_string('currentroles', 'local_timedroles'), $panel);
         $mform->addHelpButton('currentroles', 'currentroles', 'local_timedroles');
+        $this->add_current_groups_panel();
 
         $mform->addElement('select', 'roleid', get_string('role'), $roles);
         $mform->addRule('roleid', null, 'required', null, 'client');
@@ -72,6 +76,8 @@ class assign_form extends \moodleform {
         $mform->setType('note', PARAM_TEXT);
         $mform->addRule('note', get_string('maximumchars', '', 255), 'maxlength', 255, 'client');
         $mform->addHelpButton('note', 'note', 'local_timedroles');
+
+        $this->add_group_fields();
 
         $this->add_action_buttons(true, get_string('assign', 'local_timedroles'));
     }

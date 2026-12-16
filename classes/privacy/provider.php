@@ -23,6 +23,7 @@ use core_privacy\local\request\contextlist;
 use core_privacy\local\request\transform;
 use core_privacy\local\request\userlist;
 use core_privacy\local\request\writer;
+use local_timedroles\group_sync;
 use local_timedroles\manager;
 use local_timedroles\pause_manager;
 
@@ -61,6 +62,11 @@ class provider implements
             'note' => 'privacy:metadata:local_timedroles_pause:note',
             'createdby' => 'privacy:metadata:local_timedroles_pause:createdby',
         ], 'privacy:metadata:local_timedroles_pause');
+        $collection->add_database_table('local_timedroles_groups', [
+            'timedroleid' => 'privacy:metadata:local_timedroles_groups:timedroleid',
+            'groupid' => 'privacy:metadata:local_timedroles_groups:groupid',
+            'groupingid' => 'privacy:metadata:local_timedroles_groups:groupingid',
+        ], 'privacy:metadata:local_timedroles_groups');
         $collection->add_user_preference(pause_manager::PREF, 'privacy:metadata:preference:pauseduntil');
         return $collection;
     }
@@ -136,10 +142,12 @@ class provider implements
             if (!$records) {
                 continue;
             }
+            $groupnames = group_sync::get_names(array_keys($records));
             $data = [];
             foreach ($records as $r) {
                 $data[] = (object) [
                     'role' => role_get_name($DB->get_record('role', ['id' => $r->roleid]), $context),
+                    'groups' => $groupnames[$r->id] ?? [],
                     'givenrole' => transform::yesno($r->userid == $userid),
                     'assignedrole' => transform::yesno($r->assignedby == $userid),
                     'timestart' => transform::datetime($r->timestart),

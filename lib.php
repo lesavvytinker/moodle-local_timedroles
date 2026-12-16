@@ -75,3 +75,16 @@ function local_timedroles_extend_navigation_course(navigation_node $navigation, 
         new pix_icon('i/assignroles', '')
     );
 }
+
+/**
+ * Group memberships added by a timed role can't be removed by hand while it runs; they are taken
+ * away automatically when it ends. Called by groups_remove_member_allowed().
+ *
+ * @param int $itemid timed role id
+ * @param int $groupid
+ * @param int $userid
+ * @return bool
+ */
+function local_timedroles_allow_group_member_remove(int $itemid, int $groupid, int $userid): bool {
+    return false;
+}

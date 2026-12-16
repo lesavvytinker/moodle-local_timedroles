@@ -119,6 +119,78 @@ class manager {
     }
 
     /**
+     * The groups and groupings the current user may put someone in with a timed role.
+     *
+     * Needs moodle/course:managegroups. Someone limited to their own groups (separate groups mode,
+     * no access to all groups) can only pick their own groups, and no groupings.
+     *
+     * @param \stdClass $course
+     * @param \context_course $context
+     * @return array [groupid => name, groupingid => name]; both empty if they can't use timed groups
+     */
+    public static function assignable_groups(\stdClass $course, \context_course $context): array {
+        if (!has_capability('moodle/course:managegroups', $context)) {
+            return [[], []];
+        }
+        $limited = self::visible_groupids($course, $context);
+        $groups = [];
+        foreach (groups_get_all_groups($course->id, 0, 0, 'g.id, g.name') as $g) {
+            if ($limited === null || in_array((int) $g->id, $limited, true)) {
+                $groups[(int) $g->id] = format_string($g->name, true, ['context' => $context]);
+            }
+        }
+        $groupings = [];
+        if ($limited === null) {
+            foreach (groups_get_all_groupings($course->id) as $gg) {
+                $groupings[(int) $gg->id] = format_string($gg->name, true, ['context' => $context]);
+            }
+        }
+        return [$groups, $groupings];
+    }
+
+    /**
+     * Check a requested group selection against what the current user may choose.
+     *
+     * Anything already chosen that this user can't see or choose (e.g. set up by an admin) is kept.
+     *
+     * @param \context_course $context
+     * @param int[] $groupids requested
+     * @param int[] $groupingids requested
+     * @param int $timedroleid existing record, or 0 for a new one
+     * @return array [int[] groupids, int[] groupingids] to save
+     */
+    protected static function check_group_selection(
+        \context_course $context,
+        array $groupids,
+        array $groupingids,
+        int $timedroleid = 0
+    ): array {
+        [$allowedgroups, $allowedgroupings] = self::assignable_groups(get_course($context->instanceid), $context);
+        [$oldgroups, $oldgroupings] = $timedroleid ? group_sync::get_selection($timedroleid) : [[], []];
+
+        $merge = function (array $requested, array $old, array $allowed): array {
+            $requested = array_map('intval', $requested);
+            foreach ($requested as $id) {
+                if (!isset($allowed[$id]) && !in_array($id, $old, true)) {
+                    throw new \required_capability_exception(
+                        \context_system::instance(),
+                        'moodle/course:managegroups',
+                        'nopermissions',
+                        ''
+                    );
+                }
+            }
+            // Keep what was already chosen that this user isn't allowed to change.
+            $keep = array_filter($old, fn($id) => !isset($allowed[$id]));
+            return array_values(array_unique(array_merge($requested, $keep)));
+        };
+        return [
+            $merge($groupids, $oldgroups, $allowedgroups),
+            $merge($groupingids, $oldgroupings, $allowedgroupings),
+        ];
+    }
+
+    /**
      * Create a timed role assignment. Activates immediately if the start time has passed.
      *
      * @param int $courseid
@@ -127,6 +199,8 @@ class manager {
      * @param int $timestart
      * @param int $timeend
      * @param string $note
+     * @param int[] $groupids groups to put the user in while the role is active
+     * @param int[] $groupingids groupings (all their groups) to put the user in while the role is active
      * @return int new record id
      */
     public static function create(
@@ -135,7 +209,9 @@ class manager {
         int $roleid,
         int $timestart,
         int $timeend,
-        string $note = ''
+        string $note = '',
+        array $groupids = [],
+        array $groupingids = []
     ): int {
         global $DB, $USER;
 
@@ -144,6 +220,9 @@ class manager {
         }
         $context = \context_course::instance($courseid);
         self::require_can_manage($userid, $roleid, $context);
+        if ($groupids || $groupingids) {
+            [$groupids, $groupingids] = self::check_group_selection($context, $groupids, $groupingids);
+        }
         $now = time();
 
         $record = (object) [
@@ -160,6 +239,7 @@ class manager {
             'timemodified' => $now,
         ];
         $record->id = $DB->insert_record('local_timedroles', $record);
+        group_sync::save_selection($record, $groupids, $groupingids);
         event\timed_role_created::create_from_record($record)->trigger();
 
         if ($timestart <= $now && $timeend > $now) {
@@ -183,6 +263,7 @@ class manager {
             'status' => $record->status,
             'timemodified' => $record->timemodified,
         ]);
+        group_sync::sync($record);
         event\timed_role_started::create_from_record($record)->trigger();
         self::notify(fn() => notifier::role_started($record));
     }
@@ -218,6 +299,8 @@ class manager {
             'status' => $record->status,
             'timemodified' => $record->timemodified,
         ]);
+        // Status is no longer active, so this takes away the groups this timed role added.
+        group_sync::sync($record);
 
         $revoked = $status === self::STATUS_REVOKED;
         if ($revoked) {
@@ -257,8 +340,18 @@ class manager {
      * @param int $timestart ignored once the role has started
      * @param int $timeend
      * @param string $note
+     * @param int[]|null $groupids new group selection, or null to leave it as it is
+     * @param int[]|null $groupingids new grouping selection, or null to leave it as it is
      */
-    public static function update(int $id, int $contextid, int $timestart, int $timeend, string $note = ''): void {
+    public static function update(
+        int $id,
+        int $contextid,
+        int $timestart,
+        int $timeend,
+        string $note = '',
+        ?array $groupids = null,
+        ?array $groupingids = null
+    ): void {
         global $DB;
 
         $record = $DB->get_record('local_timedroles', ['id' => $id, 'contextid' => $contextid], '*', MUST_EXIST);
@@ -274,6 +367,18 @@ class manager {
             throw new \coding_exception('timeend must be after timestart');
         }
 
+        $groupschanged = false;
+        if ($groupids !== null || $groupingids !== null) {
+            [$oldgroups, $oldgroupings] = group_sync::get_selection((int) $record->id);
+            [$groupids, $groupingids] = self::check_group_selection(
+                \context::instance_by_id($contextid),
+                $groupids ?? $oldgroups,
+                $groupingids ?? $oldgroupings,
+                (int) $record->id
+            );
+            $groupschanged = group_sync::save_selection($record, $groupids, $groupingids);
+        }
+
         $old = clone $record;
         $record->timestart = $timestart;
         $record->timeend = $timeend;
@@ -284,6 +389,7 @@ class manager {
         event\timed_role_updated::create_from_record($record, [
             'oldtimestart' => (int) $old->timestart,
             'oldtimeend' => (int) $old->timeend,
+            'groupschanged' => $groupschanged,
         ])->trigger();
 
         $now = time();
@@ -291,8 +397,13 @@ class manager {
             self::finish($record, self::STATUS_EXPIRED);
         } else if ($status === self::STATUS_SCHEDULED && $timestart <= $now) {
             self::activate($record);
-        } else if ($status === self::STATUS_ACTIVE && (int) $old->timeend !== $timeend) {
-            self::notify(fn() => notifier::role_changed($record, $old));
+        } else if ($status === self::STATUS_ACTIVE) {
+            if ($groupschanged) {
+                group_sync::sync($record);
+            }
+            if ((int) $old->timeend !== $timeend) {
+                self::notify(fn() => notifier::role_changed($record, $old));
+            }
         }
     }
 
@@ -328,7 +439,7 @@ class manager {
     }
 
     /**
-     * Delete records, removing any role assignments still in place first.
+     * Delete records, removing any role assignments and timed group memberships still in place.
      *
      * @param string $select SQL fragment
      * @param array $params
@@ -339,8 +450,72 @@ class manager {
             if ((int) $record->status === self::STATUS_ACTIVE) {
                 role_unassign($record->roleid, $record->userid, $record->contextid, self::COMPONENT, $record->id);
             }
+            // Delete one at a time, so group memberships are never handed over to a record that is
+            // about to go too.
+            $DB->delete_records('local_timedroles', ['id' => $record->id]);
+            group_sync::delete_for_record($record);
         }
-        $DB->delete_records_select('local_timedroles', $select, $params);
+    }
+
+    /**
+     * The groups each user is in right now, for the "Current groups" panel.
+     *
+     * Someone limited to their own groups (separate groups, no access to all groups) only sees
+     * those groups listed.
+     *
+     * @param \stdClass $course
+     * @param \context_course $context
+     * @param int[] $userids
+     * @return array userid => list of ['name' => string, 'groupings' => string[], 'until' => string|null]
+     *               where 'until' is set when a timed role put them in the group
+     */
+    public static function get_current_groups(\stdClass $course, \context_course $context, array $userids): array {
+        global $DB;
+        if (!$userids) {
+            return [];
+        }
+        $limited = self::visible_groupids($course, $context);
+        if ($limited === []) {
+            return [];
+        }
+
+        [$usql, $params] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED, 'u');
+        $params['courseid'] = $course->id;
+        $params['component'] = self::COMPONENT;
+        $sql = "SELECT gm.id, gm.userid, gm.groupid, g.name, tr.timeend
+                  FROM {groups_members} gm
+                  JOIN {groups} g ON g.id = gm.groupid
+             LEFT JOIN {local_timedroles} tr ON gm.component = :component AND tr.id = gm.itemid
+                 WHERE g.courseid = :courseid AND gm.userid $usql
+              ORDER BY g.name, g.id";
+        $members = $DB->get_records_sql($sql, $params);
+
+        // Which groupings each group is in.
+        $groupings = [];
+        $sql = "SELECT gg.id, gg.groupid, gp.name
+                  FROM {groupings_groups} gg
+                  JOIN {groupings} gp ON gp.id = gg.groupingid
+                 WHERE gp.courseid = :courseid
+              ORDER BY gp.name";
+        foreach ($DB->get_records_sql($sql, ['courseid' => $course->id]) as $row) {
+            $groupings[(int) $row->groupid][] = format_string($row->name, true, ['context' => $context]);
+        }
+
+        $fmt = get_string('strftimedatetimeshort', 'langconfig');
+        $plain = fn(string $s): string => html_entity_decode(strip_tags($s), ENT_QUOTES, 'UTF-8');
+        $map = [];
+        foreach ($members as $m) {
+            $groupid = (int) $m->groupid;
+            if ($limited !== null && !in_array($groupid, $limited, true)) {
+                continue;
+            }
+            $map[(int) $m->userid][] = [
+                'name' => $plain(format_string($m->name, true, ['context' => $context])),
+                'groupings' => array_map($plain, $groupings[$groupid] ?? []),
+                'until' => $m->timeend ? userdate($m->timeend, $fmt) : null,
+            ];
+        }
+        return $map;
     }
 
     /**

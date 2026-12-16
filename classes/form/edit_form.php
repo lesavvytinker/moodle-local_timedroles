@@ -31,6 +31,8 @@ require_once($CFG->libdir . '/formslib.php');
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class edit_form extends \moodleform {
+    use group_fields;
+
     /**
      * Form definition.
      */
@@ -42,6 +44,7 @@ class edit_form extends \moodleform {
         $mform->addElement('header', 'editheader', get_string('editheader', 'local_timedroles'));
         $mform->addElement('static', 'user', get_string('user'), s($this->_customdata['username']));
         $mform->addElement('static', 'role', get_string('role'), $this->_customdata['rolename']);
+        $this->add_current_groups_panel((int) $record->userid);
 
         if ($scheduled) {
             $mform->addElement('date_time_selector', 'timestart', get_string('timestart', 'local_timedroles'));
@@ -62,6 +65,8 @@ class edit_form extends \moodleform {
         $mform->setType('note', PARAM_TEXT);
         $mform->addRule('note', get_string('maximumchars', '', 255), 'maxlength', 255, 'client');
         $mform->addHelpButton('note', 'note', 'local_timedroles');
+
+        $this->add_group_fields((int) $record->roleid);
 
         $this->add_action_buttons(true, get_string('savechanges'));
     }

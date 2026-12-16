@@ -28,4 +28,8 @@ $observers = [
     ['eventname' => '\core\event\course_deleted', 'callback' => '\local_timedroles\observer::course_deleted'],
     ['eventname' => '\core\event\role_deleted', 'callback' => '\local_timedroles\observer::role_deleted'],
     ['eventname' => '\core\event\user_deleted', 'callback' => '\local_timedroles\observer::user_deleted'],
+    ['eventname' => '\core\event\group_deleted', 'callback' => '\local_timedroles\observer::group_deleted'],
+    ['eventname' => '\core\event\grouping_deleted', 'callback' => '\local_timedroles\observer::grouping_deleted'],
+    ['eventname' => '\core\event\grouping_group_assigned', 'callback' => '\local_timedroles\observer::grouping_changed'],
+    ['eventname' => '\core\event\grouping_group_unassigned', 'callback' => '\local_timedroles\observer::grouping_changed'],
 ];

@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.6.0 (2026-12-15)
+- New: timed groups. When you set up or edit a timed role you can also pick
+  groups and groupings. The user is put in them while the timed role runs and
+  taken out again when it ends, so someone covering only gets the groups of
+  the person they're covering, just for that period.
+- Groups the user was already in are never removed. Timed memberships are
+  locked on the Groups page while they run.
+- Groupings follow changes: a group added to or taken out of a chosen grouping
+  mid-cover is added or removed for the user too.
+- Warns when the chosen role can see all groups anyway (e.g. Teacher), since
+  choosing groups then won't limit what the person sees.
+- New "Current groups" panel on the right of the set-up and edit forms: shows
+  the chosen user's groups, their groupings, and which are timed.
+- The list of timed roles shows each one's groups. Group changes are logged.
+- The user picker on the set-up form now starts empty, instead of on the
+  first user in the list.
+- Deleting a course, role or user now also removes any timed group
+  memberships still in place.
+
 ## 0.5.1 (2026-11-27)
 Fixes from the plugins directory review (MMR-682):
 - Security: changing or ending a timed role now checks that you are allowed

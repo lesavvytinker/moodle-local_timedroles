@@ -56,5 +56,23 @@ function xmldb_local_timedroles_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026112100, 'local', 'timedroles');
     }
 
+    if ($oldversion < 2026121500) {
+        // Timed groups and groupings.
+        $table = new xmldb_table('local_timedroles_groups');
+        $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
+        $table->add_field('timedroleid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('groupid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('groupingid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+        $table->add_key('timedroleid', XMLDB_KEY_FOREIGN, ['timedroleid'], 'local_timedroles', ['id']);
+        $table->add_index('groupid', XMLDB_INDEX_NOTUNIQUE, ['groupid']);
+        $table->add_index('groupingid', XMLDB_INDEX_NOTUNIQUE, ['groupingid']);
+
+        if (!$dbman->table_exists($table)) {
+            $dbman->create_table($table);
+        }
+        upgrade_plugin_savepoint(true, 2026121500, 'local', 'timedroles');
+    }
+
     return true;
 }

@@ -53,7 +53,8 @@ class timed_role_updated extends timed_role_base {
         $new = date('Y-m-d H:i', $this->other['timeend']);
         return "The user with id '{$this->userid}' changed the timed role with id '{$this->other['roleid']}' " .
             "for the user with id '{$this->relateduserid}' in the course with id '{$this->courseid}'. " .
-            "It now ends {$new} (was {$old}).";
+            "It now ends {$new} (was {$old})." .
+            (!empty($this->other['groupschanged']) ? ' Its groups were changed.' : '');
     }
 
     /**
@@ -65,6 +66,7 @@ class timed_role_updated extends timed_role_base {
         return parent::get_other_mapping() + [
             'oldtimestart' => \core\event\base::NOT_MAPPED,
             'oldtimeend' => \core\event\base::NOT_MAPPED,
+            'groupschanged' => \core\event\base::NOT_MAPPED,
         ];
     }
 }
