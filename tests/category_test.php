@@ -82,7 +82,8 @@ final class category_test extends \advanced_testcase {
         // An admin ticks Teacher and a role copied from it: still not offered.
         $copy = $this->getDataGenerator()->create_role(['shortname' => 'covertutor', 'archetype' => 'editingteacher']);
         set_role_contextlevels($copy, [CONTEXT_COURSECAT, CONTEXT_COURSE]);
-        set_config('categoryroles', implode(',', [$this->role('editingteacher'), $copy, $this->role('manager')]), 'local_timedroles');
+        $ticked = [$this->role('editingteacher'), $copy, $this->role('manager')];
+        set_config('categoryroles', implode(',', $ticked), 'local_timedroles');
         $roles = array_keys(manager::assignable_roles($context));
         $this->assertEquals([$this->role('manager')], $roles);
 
@@ -153,7 +154,13 @@ final class category_test extends \advanced_testcase {
     public function test_notifications_and_events(): void {
         $messages = $this->redirectMessages();
         $events = $this->redirectEvents();
-        manager::create_in_category($this->category->id, $this->user->id, $this->role('manager'), $this->now - 10, $this->now + 3600);
+        manager::create_in_category(
+            $this->category->id,
+            $this->user->id,
+            $this->role('manager'),
+            $this->now - 10,
+            $this->now + 3600
+        );
 
         $sent = $messages->get_messages();
         $this->assertCount(1, $sent);
@@ -208,7 +215,13 @@ final class category_test extends \advanced_testcase {
      */
     public function test_category_deleted(): void {
         global $DB;
-        $id = manager::create_in_category($this->category->id, $this->user->id, $this->role('manager'), $this->now - 10, $this->now + 3600);
+        $id = manager::create_in_category(
+            $this->category->id,
+            $this->user->id,
+            $this->role('manager'),
+            $this->now - 10,
+            $this->now + 3600
+        );
         \core_course_category::get($this->category->id)->delete_full(false);
         $this->assertFalse($DB->record_exists('local_timedroles', ['id' => $id]));
     }

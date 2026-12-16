@@ -174,7 +174,7 @@ class notifier {
         $lang = $to->lang ?: null;
         $fmt = $sm->get_string('strftimedatetime', 'langconfig', null, $lang);
         if ($context->contextlevel == CONTEXT_COURSECAT) {
-            // "Course" in the messages becomes e.g. "the Cert III category and all its courses".
+            // In the messages, the course name is replaced by e.g. "the Cert III category".
             $category = \core_course_category::get($context->instanceid, IGNORE_MISSING, true);
             if (!$category) {
                 return;
