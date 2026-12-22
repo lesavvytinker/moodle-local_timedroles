@@ -52,7 +52,7 @@ class timed_role_updated extends timed_role_base {
         $old = date('Y-m-d H:i', $this->other['oldtimeend'] ?? 0);
         $new = date('Y-m-d H:i', $this->other['timeend']);
         return "The user with id '{$this->userid}' changed the timed role with id '{$this->other['roleid']}' " .
-            "for the user with id '{$this->relateduserid}' in the course with id '{$this->courseid}'. " .
+            "for the user with id '{$this->relateduserid}' in {$this->where()}. " .
             "It now ends {$new} (was {$old})." .
             (!empty($this->other['groupschanged']) ? ' Its groups were changed.' : '');
     }

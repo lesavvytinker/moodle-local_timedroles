@@ -49,6 +49,6 @@ class timed_role_created extends timed_role_base {
     public function get_description() {
         $end = date('Y-m-d H:i', $this->other['timeend']);
         return "The user with id '{$this->userid}' gave the user with id '{$this->relateduserid}' " .
-            "the role with id '{$this->other['roleid']}' in the course with id '{$this->courseid}' until {$end}.";
+            "the role with id '{$this->other['roleid']}' in {$this->where()} until {$end}.";
     }
 }

@@ -49,6 +49,6 @@ class timed_role_started extends timed_role_base {
     public function get_description() {
         $end = date('Y-m-d H:i', $this->other['timeend']);
         return "The timed role with id '{$this->other['roleid']}' started for the user with id '{$this->relateduserid}' " .
-            "in the course with id '{$this->courseid}'. It ends {$end}.";
+            "in {$this->where()}. It ends {$end}.";
     }
 }

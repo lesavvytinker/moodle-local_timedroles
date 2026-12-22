@@ -63,7 +63,7 @@ if ($action === 'revoke' && $recid) {
 if ($action === 'edit' && $recid) {
     $record = $DB->get_record('local_timedroles', ['id' => $recid, 'contextid' => $context->id], '*', MUST_EXIST);
     // Only roles this user could assign themselves, for users they can see (separate groups).
-    manager::require_can_manage((int) $record->userid, (int) $record->roleid, $context);
+    manager::require_can_manage((int) $record->userid, (int) $record->roleid, $context, true);
     if (!in_array((int) $record->status, [manager::STATUS_SCHEDULED, manager::STATUS_ACTIVE])) {
         redirect(
             $url,
@@ -231,7 +231,7 @@ if (!$records) {
     foreach ($records as $r) {
         $actions = '';
         $canchange = in_array((int) $r->status, [manager::STATUS_SCHEDULED, manager::STATUS_ACTIVE])
-            && manager::can_manage((int) $r->userid, (int) $r->roleid, $context);
+            && manager::can_manage((int) $r->userid, (int) $r->roleid, $context, true);
         if ($canchange) {
             $editurl = new moodle_url($url, ['action' => 'edit', 'recid' => $r->id]);
             $revokeurl = new moodle_url($url, ['action' => 'revoke', 'recid' => $r->id, 'sesskey' => sesskey()]);

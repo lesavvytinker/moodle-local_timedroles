@@ -1,107 +1,193 @@
 # Timed roles (local_timedroles)
 
-Give an enrolled user an extra role in a course until a set date and time — e.g. a student acting as a
-non-editing teacher for a peer-marking week, or a staff member covering a course while a trainer is on
-leave. When the period ends, the extra role is removed automatically and the user keeps their usual roles.
+Give someone a role for a set period, and let Moodle take it away again when the period ends.
 
-## How it works
+Typical uses:
 
-- **Course > More > Timed roles**: pick a user, a role, start and end times, and an optional reason.
-  When you pick a user, their current roles (including inherited and existing timed roles) show under the
-  picker, so you can see what they will go back to. Roles also show in the picker list and are searchable.
-- Roles are assigned with the component `local_timedroles` and their own item ID. Each timed role is a
-  separate role assignment, so removing it never touches the user's normal roles, even if it's the same role.
-  These assignments show as locked on the Participants page, so they can't be removed by accident.
-- A scheduled task (every 5 minutes) starts future-dated roles and removes expired ones.
-- Only roles the current user is allowed to assign (Site admin > Users > Define roles > Allow role
-  assignments) are offered.
-- "Edit" changes the end date of an active or scheduled role (e.g. to extend it), or the start date of one
-  that hasn't started yet. The user is told about the new end date.
-- "End now" removes a timed role early.
-- Implements the Privacy API.
+- A staff member covers a course, and only the trainer's groups, while the trainer is on leave.
+- A student acts as a non-editing teacher for a peer-marking week.
+- Someone covers a program manager across a whole category for a fortnight.
 
-## Timed groups (new in 0.6.0)
+When the period ends, the role (and any timed groups) is removed automatically. The person keeps
+their usual roles. Nobody has to remember to clean up.
 
-Covering for someone usually means covering *their* groups, not the whole course. When you set up (or
-edit) a timed role you can also pick groups and/or groupings:
+Supports Moodle 4.5 to 5.3. Version 0.7.0, maturity Beta.
 
-- When the timed role starts, the user is put in those groups (every group in a chosen grouping). When it
-  ends or is ended early, they are taken out again.
+## Contents
+
+- [Course timed roles](#course-timed-roles)
+- [Timed groups](#timed-groups)
+- [Category timed roles](#category-timed-roles)
+- [Notification pauses](#notification-pauses)
+- [Notifications](#notifications)
+- [Audit trail](#audit-trail)
+- [Settings](#settings)
+- [Capabilities](#capabilities)
+- [Installation](#installation)
+- [Privacy](#privacy)
+- [Support](#support)
+- [Licence](#licence)
+
+## Course timed roles
+
+Go to **Course > More > Timed roles**.
+
+1. Pick a person. The picker starts empty and is searchable, and shows each person's current roles.
+2. Pick a role, a start and end date and time, and an optional reason.
+3. Optionally pick groups or groupings (see [Timed groups](#timed-groups)).
+4. Select **Assign timed role**.
+
+While you choose, two panels show what the person already has:
+
+- **Current roles**, under the picker: their roles in the course, including roles inherited from a
+  category and other timed roles. This is what they'll go back to.
+- **Current groups**, on the right of the page: the groups they're in, which grouping each belongs to,
+  and which are timed and until when. On smaller screens it sits under the picker. Close it with its ×.
+
+Below the form, a table lists every timed role in the course. **Edit** changes the end date of an
+active or scheduled role (for example to extend it), the start date of one that hasn't started, and its
+groups. **End now** removes it early. The page links straight to the course logs.
+
+How it stays safe:
+
+- Each timed role is its own role assignment, made by the plugin. Ending it never touches the person's
+  normal roles, even when they already hold the same role.
+- Timed assignments show as locked on the Participants page, so nobody removes them by accident.
+- You can only give roles you're already allowed to assign (Site administration > Users > Define roles >
+  Allow role assignments).
+- A scheduled task runs every 5 minutes to start future-dated roles and end expired ones, so cron must
+  be running.
+
+## Timed groups
+
+Covering for someone usually means covering *their* groups, not the whole course. When you set up or
+edit a course timed role, you can also pick groups and groupings.
+
+- When the timed role starts, the person is added to those groups (every group in a chosen grouping).
+  When it ends, or is ended early, they're taken out again.
 - Groups they were already in are left alone, before and after.
-- Memberships are added with the component `local_timedroles`, so they show as locked on the Groups page
-  and can't be removed by hand while the cover is running.
-- If a group is added to or taken out of a chosen grouping during the cover, the user joins or leaves it.
-- If two timed roles for the same person both include a group, the first one ending doesn't take them out.
-- A **Current groups** panel on the right of the form shows which groups the chosen user is in right now,
-  which grouping each belongs to, and which are timed (and until when). It follows the user picker, can be
-  hidden with its close button, and sits under the user picker on smaller screens. Teachers limited to their
-  own groups only see those groups listed.
-- You need *Manage groups* (`moodle/course:managegroups`). Teachers limited to their own groups (separate
-  groups, no *Access all groups*) can only pick their own groups, and no groupings.
+- Timed memberships are locked on the Groups page while they run.
+- If a group is added to or taken out of a chosen grouping during the cover, the person joins or leaves
+  it too. If the grouping is deleted, they leave the groups they only had through it.
+- If two timed roles for the same person include the same group, the first one ending doesn't take them
+  out.
+- You need *Manage groups* (`moodle/course:managegroups`). A teacher limited to their own groups
+  (separate groups mode, no *Access all groups*) can only pick their own groups, and no groupings.
 
-To actually limit what the person sees, the course or activity must be in **separate groups** mode and the
-role must not have *Access all groups* — e.g. use Non-editing teacher rather than Teacher. The form warns
-you when the chosen role can see all groups anyway. Note the user's other roles count too: someone who is
+**To actually limit what the person sees**, the course or activity must use separate groups mode, and
+the role must not have *Access all groups*. Use Non-editing teacher rather than Teacher. The form warns
+you when the chosen role can see all groups anyway. The person's other roles count too: someone who is
 already a Teacher in the course will still see everyone.
 
-## Notification pauses (new in 0.5.0)
+## Category timed roles
 
-Going on leave? Pause someone's Moodle notifications between two dates so they don't come back to a full inbox.
+For covering **oversight** roles, such as a program manager on leave. On a category's page, open
+**Category timed roles** (in the category tabs, or the More menu).
 
-- While paused, Moodle doesn't send them notifications by email or pop-up (forum posts, submissions, grading
-  and so on). They keep full access to their courses.
+- Give someone a role such as Manager for a set period. Because it's given at category level, it
+  applies to every course and sub-category inside, including ones added later.
+- Find the person by typing at least two letters of their name. The search uses Moodle's own user
+  search, so you only find people you're allowed to see. For most category managers, that's people
+  enrolled in courses in their categories.
+- Editing, ending early, notifications and logs work the same as in courses.
+
+**Teaching roles are never allowed at category level.** A category role gives permissions but doesn't
+enrol anyone. A Teacher given one wouldn't appear in Participants, couldn't be put in groups, and
+wouldn't get assignment or forum notifications. So Teacher, Non-editing teacher, Student and any role
+copied from them are blocked, both in the form and when saving, even if an admin ticks them in the
+settings. For teaching cover, use course timed roles.
+
+Admins choose the other roles allowed in the settings (default: Manager and Course creator). If a role
+is later taken off that list, timed roles already given with it can still be edited or ended.
+
+## Notification pauses
+
+Going on leave? Pause someone's Moodle notifications between two dates so they don't come back to a
+full inbox.
+
+- While paused, Moodle doesn't send them notifications by email or pop-up (forum posts, submissions,
+  grading and so on). They keep full access to their courses.
 - Notifications switch back on automatically at the end time.
-- It works by switching on the user's own "Disable notifications" setting (in their notification preferences)
-  and putting it back exactly as it was afterwards. Moodle's message system already respects that setting, so
-  nothing about how messages are sent is changed. Password resets and any notifications an administrator has
-  forced on still go through.
-- **Users**: Preferences > Pause notifications (capability `local/timedroles:pauseown`, allowed for all
-  authenticated users by default).
-- **Managers**: open any user's Preferences > Pause notifications (capability `local/timedroles:pauseothers`),
-  and see all current and upcoming pauses under Site administration > Users > Notification pauses.
+- It works by switching on the person's own "Disable notifications" setting, and putting it back exactly
+  as it was afterwards. Moodle's message system already respects that setting, so nothing about how
+  messages are sent is changed. Password resets, and notifications an admin has forced on, still go
+  through.
+- **For yourself:** Preferences > Pause notifications.
+- **For others (managers):** open the person's Preferences > Pause notifications. All current and
+  upcoming pauses are listed under Site administration > Users > Notification pauses.
 - Pauses can be edited, ended early or cancelled. Overlapping pauses for the same person aren't allowed.
-- The user sees a reminder (once per login) while paused, with a link to switch notifications back on. They're
-  told when someone else pauses their notifications, and when a pause ends.
-- Every change is logged (scheduled, started, changed, ended).
+- While paused, the person sees a reminder once per login, with a link to switch notifications back on.
+  They're told when someone else pauses their notifications, and when a pause ends.
 
-## Notifications (new in 0.2.0)
+## Notifications
 
-- The user is told when the timed role starts (including when it ends) and when it ends.
-- The person who set it up is told when it expires on schedule.
-- Messages go out in each recipient's own language and timezone, through Moodle's normal notification system,
-  so users can manage them in their notification preferences.
-- Site admins can switch each one off under Site administration > Plugins > Local plugins > Timed roles.
+- The person is told when their timed role starts (including when it ends), when its end date changes,
+  and when it ends.
+- Whoever set it up is told when it expires on schedule.
+- Messages go out in each recipient's own language and timezone, through Moodle's normal notification
+  system, so people can manage them in their notification preferences.
+- Admins can switch each message off in the settings.
 
-## Audit trail (new in 0.2.0)
+## Audit trail
 
-Every change is logged as a standard Moodle event, so it shows in the course logs and any log store or
-report that reads them:
+Every change is a standard Moodle log event, so it shows in the course (or category) logs and in any log
+store or report that reads them.
 
 | Event | When |
 |---|---|
 | Timed role set up | Someone creates a timed role (logs who, for whom, which role, until when) |
-| Timed role changed | Someone edits the dates or reason (logs old and new dates) |
-| Timed role started | The role is actually assigned (straight away, or by the scheduled task) |
+| Timed role changed | Someone edits the dates, reason or groups (logs old and new dates) |
+| Timed role started | The role is actually given (straight away, or by the scheduled task) |
 | Timed role expired | The role is removed at its end time |
-| Timed role ended early | Someone clicks "End now" (logs who) |
+| Timed role ended early | Someone selects End now (logs who) |
 
-The Timed roles page links straight to the course logs.
+Notification pauses are logged too: scheduled, started, changed and ended.
 
-See [CHANGES.md](CHANGES.md).
+## Settings
 
-## Requirements
+Site administration > Plugins > Local plugins > Timed roles.
 
-Moodle 4.5 – 5.3.
+| Setting | Default | What it does |
+|---|---|---|
+| Notify the user when the role starts | On | Message when a timed role is given |
+| Notify the user when the role ends | On | Message when it expires or is ended early |
+| Notify the user when the end date changes | On | Message when an active role is extended or shortened |
+| Notify users about notification pauses | On | Message when someone else pauses their notifications, and when a pause ends |
+| Notify the person who set it up | On | Message to the assigner when a role expires on schedule |
+| Roles that can be given at category level | Manager, Course creator | Which roles appear on Category timed roles. Teaching roles are never offered, even if ticked |
+
+## Capabilities
+
+| Capability | Default | Used for |
+|---|---|---|
+| `local/timedroles:manage` | Teacher, Manager | Setting up, editing and ending timed roles in a course or category. Also needs `moodle/role:assign` there |
+| `local/timedroles:pauseown` | Authenticated user | Pausing your own notifications |
+| `local/timedroles:pauseothers` | Manager | Pausing other people's notifications |
+
+Timed groups also need `moodle/course:managegroups` in the course.
 
 ## Installation
 
-Copy to `local/timedroles` (on Moodle 5.1 with the new layout: `public/local/timedroles`), then visit
-Site administration > Notifications.
+1. Download the zip, then go to Site administration > Plugins > Install plugins and upload it. Or unzip
+   it into `local/timedroles` (on Moodle 5.1 and later with the new layout, `public/local/timedroles`).
+2. Visit Site administration > Notifications to finish the install or upgrade.
+3. Optional: review the [settings](#settings).
 
-## Capability
+## Privacy
 
-`local/timedroles:manage` (default: editing teacher, manager), and also requires `moodle/role:assign`.
+Implements the Moodle Privacy API. The plugin stores who holds each timed role, who set it up, its dates,
+reason and groups, and each notification pause's dates. All of it can be exported and deleted with
+Moodle's standard privacy tools. Nothing leaves your site.
 
-## License
+The web service `local_timedroles_search_users` is used only by the category form's person picker. It
+returns names and the identity fields the current user is allowed to see.
 
-Copyright 2026 Daniel Maloney. GPL v3 or later.
+## Support
+
+Report bugs and suggest features in the
+[issue tracker](https://github.com/lesavvytinker/moodle-local_timedroles/issues). Pull requests are
+welcome. See [CHANGES.md](CHANGES.md) for what changed in each version.
+
+## Licence
+
+Copyright 2026 Daniel Maloney. GNU GPL v3 or later. See [LICENSE](LICENSE).

@@ -163,22 +163,43 @@ class notifier {
 
         $to = \core_user::get_user($touserid);
         $holder = \core_user::get_user($record->userid);
-        $course = $DB->get_record('course', ['id' => $record->courseid]);
+        $context = \context::instance_by_id($record->contextid, IGNORE_MISSING);
         $role = $DB->get_record('role', ['id' => $record->roleid]);
-        if (!$to || $to->deleted || $to->suspended || !$holder || !$course || !$role) {
+        if (!$to || $to->deleted || $to->suspended || !$holder || !$context || !$role) {
             return;
         }
 
-        $context = \context_course::instance($course->id);
         $tz = \core_date::get_user_timezone($to);
         $sm = get_string_manager();
         $lang = $to->lang ?: null;
         $fmt = $sm->get_string('strftimedatetime', 'langconfig', null, $lang);
-        $url = new \moodle_url('/course/view.php', ['id' => $course->id]);
+        if ($context->contextlevel == CONTEXT_COURSECAT) {
+            // In the messages, the course name is replaced by e.g. "the Cert III category".
+            $category = \core_course_category::get($context->instanceid, IGNORE_MISSING, true);
+            if (!$category) {
+                return;
+            }
+            $url = new \moodle_url('/course/index.php', ['categoryid' => $category->id]);
+            $where = $sm->get_string(
+                'categoryplace',
+                'local_timedroles',
+                format_string($category->name, true, ['context' => $context]),
+                $lang
+            );
+            $courseid = SITEID;
+        } else {
+            $course = $DB->get_record('course', ['id' => $record->courseid]);
+            if (!$course) {
+                return;
+            }
+            $url = new \moodle_url('/course/view.php', ['id' => $course->id]);
+            $where = format_string($course->fullname, true, ['context' => $context]);
+            $courseid = $course->id;
+        }
 
         $a = (object) [
             'role' => role_get_name($role, $context),
-            'course' => format_string($course->fullname, true, ['context' => $context]),
+            'course' => $where,
             'user' => fullname($holder),
             'timestart' => userdate($record->timestart, $fmt, $tz),
             'timeend' => userdate($record->timeend, $fmt, $tz),
@@ -204,7 +225,7 @@ class notifier {
         $message->notification = 1;
         $message->contexturl = $a->url;
         $message->contexturlname = $a->course;
-        $message->courseid = $course->id;
+        $message->courseid = $courseid;
         message_send($message);
     }
 }

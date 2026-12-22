@@ -77,6 +77,26 @@ function local_timedroles_extend_navigation_course(navigation_node $navigation, 
 }
 
 /**
+ * Adds a "Category timed roles" link to the category's settings (More menu on the category page).
+ *
+ * @param navigation_node $navigation
+ * @param context_coursecat $context
+ */
+function local_timedroles_extend_navigation_category_settings(navigation_node $navigation, context_coursecat $context): void {
+    if (!has_all_capabilities(['local/timedroles:manage', 'moodle/role:assign'], $context)) {
+        return;
+    }
+    $navigation->add(
+        get_string('categorytimedroles', 'local_timedroles'),
+        new moodle_url('/local/timedroles/category.php', ['id' => $context->instanceid]),
+        navigation_node::TYPE_SETTING,
+        null,
+        'local_timedroles_category',
+        new pix_icon('i/assignroles', '')
+    );
+}
+
+/**
  * Group memberships added by a timed role can't be removed by hand while it runs; they are taken
  * away automatically when it ends. Called by groups_remove_member_allowed().
  *

@@ -59,12 +59,27 @@ abstract class timed_role_base extends \core\event\base {
     }
 
     /**
-     * Link to the Timed roles page for the course.
+     * Link to the Timed roles page for the course or category.
      *
      * @return \moodle_url
      */
     public function get_url() {
+        if ((int) $this->contextlevel === CONTEXT_COURSECAT) {
+            return new \moodle_url('/local/timedroles/category.php', ['id' => $this->contextinstanceid]);
+        }
         return new \moodle_url('/local/timedroles/index.php', ['id' => $this->courseid]);
+    }
+
+    /**
+     * Where the timed role is, for log descriptions.
+     *
+     * @return string
+     */
+    protected function where(): string {
+        if ((int) $this->contextlevel === CONTEXT_COURSECAT) {
+            return "the category with id '{$this->contextinstanceid}'";
+        }
+        return "{$this->where()}";
     }
 
     /**
